@@ -1,3 +1,0 @@
-/home/wangt/项目/threadpool/build/CMakeFiles/rebuild_cache.dir
-/home/wangt/项目/threadpool/build/CMakeFiles/edit_cache.dir
-/home/wangt/项目/threadpool/build/CMakeFiles/main.dir
