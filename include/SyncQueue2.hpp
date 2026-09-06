@@ -8,6 +8,7 @@
 #include<functional>
 #include<iostream>
 #include<list>
+using namespace std;
 template<class T>
 class SyncQueue2{
     private:
@@ -30,7 +31,7 @@ class SyncQueue2{
         bool empty= queues[index].empty();
         if(empty){
             std::cout<<"the bucket "<<index<<" is empty , waiting for producing..."<<std::endl;
-        } 
+        }
         return empty;
     }
     public:
@@ -40,22 +41,21 @@ class SyncQueue2{
     ~SyncQueue2(){
         Stop();
     }
-    void Stop(){
-        std::unique_lock<std::mutex> lock(mtx);
-        for(int i=0;i<m_bucketCount;++i){
-        while(!m_needStop&&!IsEmpty(i)){
-            notEmpty.wait(lock);
-        }
-       }
-        m_needStop.store(true);
-        notEmpty.notify_all();
-        notFull.notify_all();
-    }
     int Put(int index,T&& t){
-       return add(index,std::forward<T>(t));
+       std::unique_lock<std::mutex> lock(mtx);
+       notFull.wait(lock,[this,index](){return !IsFull(index) || m_needStop.load();});
+       if(m_needStop.load()) return 1;
+       queues[index].emplace_back(std::move(t));
+       notEmpty.notify_all();
+       return 0;
     }
     int Put(int index,const T& t){
-       return add(index,t);
+       std::unique_lock<std::mutex> lock(mtx);
+       notFull.wait(lock,[this,index](){return !IsFull(index) || m_needStop.load();});
+       if(m_needStop.load()) return 1;
+       queues[index].push_back(t);
+       notEmpty.notify_all();
+       return 0;
     }
     int Take(int index,T& t){
         unique_lock<mutex> lock(mtx);
@@ -63,12 +63,11 @@ class SyncQueue2{
             return 1;
         }
         if(m_needStop.load()){
-            std::cout<<"taking task is stopped!"<<std::endl;  
+            std::cout<<"taking task is stopped!"<<std::endl;
             return 2;
         }
         t=std::move(queues[index].front());
         queues[index].pop_front();
-        ////////////////
         notFull.notify_all();
         return 0;
     }
@@ -78,7 +77,7 @@ class SyncQueue2{
             return 1;
         }
         if(m_needStop.load()){
-            std::cout<<"taking task is stopped!"<<std::endl;  
+            std::cout<<"taking task is stopped!"<<std::endl;
             return 2;
         }
         outList.splice(outList.end(),queues[index]);
@@ -87,7 +86,7 @@ class SyncQueue2{
     }
     void Stop(){
         std::unique_lock<std::mutex> lock(mtx);
-        szie_t sum=0;
+        size_t sum=0;
         for(size_t i=0;i<m_bucketCount;++i){
             sum+=queues[i].size();
         }
@@ -97,7 +96,7 @@ class SyncQueue2{
     }
     size_t Size(){
         std::unique_lock<std::mutex> lock(mtx);
-        szie_t total=0;
+        size_t total=0;
        for(auto& q:queues){
            total+=q.size();
        }
