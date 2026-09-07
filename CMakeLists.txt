@@ -18,3 +18,5 @@ target_compile_features(threadpool PUBLIC cxx_std_17)
 
 find_package(Threads REQUIRED)
 target_link_libraries(threadpool PUBLIC Threads::Threads)
+
+add_library(lib::threadpool ALIAS threadpool)
